@@ -8,6 +8,10 @@ The upstream ARTEX project's per-version release history (0.3.x and earlier) and
 
 ## [Unreleased]
 
+### Approval gate (auto-approve switch)
+
+- **Added a default-consent switch so a run can be watched instead of clicked through.** Turning on *Default consent (auto-approve)* on the Interception page makes a rule or model `ask` verdict run the tool call immediately instead of waiting for a person. Deny rules, the interception scope and the guard's block path are unchanged, and every automatically approved call is still written to the approval history as an allowed request with its verdict, command and execution result — the switch lifts the human gate, not the audit trail. It is off by default, is remembered in the settings table (`intercept_auto_approve_enabled`) and is exposed at `GET/PUT /api/intercept/auto-approve`. `ARTEX_AUTO_APPROVE` (`1`/`0`) fixes the state for one process and is surfaced in the UI as a badge.
+
 ### Localization (i18n)
 
 - **Server console logs and the startup banner are now always English,** regardless of the display language, and a test fails if a non-ASCII message enters a log call. Runtime values such as model-written text and target names are printed as they are.

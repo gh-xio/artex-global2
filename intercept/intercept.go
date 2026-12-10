@@ -16,6 +16,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"regexp"
 	"strconv"
 	"strings"
@@ -39,6 +40,7 @@ const (
 	reasonApprovalTimeout      = "승인 시간이 초과되어 시간 초과 정책에 따라 처리합니다"
 	reasonManualDeny           = "사람이 실행을 거부했습니다"
 	reasonManualAllow          = "사람이 실행을 허용했습니다"
+	reasonAutoApprove          = "자동 승인 스위치가 켜져 있어 사람 확인 없이 자동으로 허용했습니다"
 )
 
 // ctxKey is the unexported context key type to avoid collisions.
@@ -515,6 +517,87 @@ func judgeActionLabel(action string) string {
 	return action
 }
 
+// --- auto-approve switch (default consent) ---
+
+// Auto-approve settings (stored in the settings KV table, overridable per
+// process by an environment variable).
+//
+// When the switch is on, an "ask" verdict is approved without waiting for a
+// person, so a run is not held up command by command. Deny rules and the
+// guard's block path are untouched -- only the human gate is lifted -- and every
+// automatically approved call is still written to intercept_pending as an
+// already-decided row, so the approval history keeps showing the command, the
+// rule or model verdict behind it, and the execution result.
+const (
+	settingAutoApproveEnabled = "intercept_auto_approve_enabled"
+	envAutoApprove            = "ARTEX_AUTO_APPROVE"
+)
+
+// AutoApproveConfig is the persisted auto-approve switch. EnvOverride is set on
+// reads only: it reports that ARTEX_AUTO_APPROVE is forcing the state for this
+// process, so the UI can say why flipping the switch has no visible effect.
+type AutoApproveConfig struct {
+	Enabled     bool `json:"enabled"`
+	EnvOverride bool `json:"env_override,omitempty"`
+}
+
+// autoApproveEnvOverride reads the process-level override. ok is false when the
+// variable is unset or holds an unrecognized value, and the saved setting wins.
+func autoApproveEnvOverride(v string) (on bool, ok bool) {
+	switch strings.ToLower(strings.TrimSpace(v)) {
+	case "1", "true", "yes", "on":
+		return true, true
+	case "0", "false", "no", "off":
+		return false, true
+	}
+	return false, false
+}
+
+// autoApproveEnabled reports the effective switch state: the environment
+// override wins when it is set, otherwise the saved setting (off by default).
+func (i *Interceptor) autoApproveEnabled() bool {
+	if on, ok := autoApproveEnvOverride(os.Getenv(envAutoApprove)); ok {
+		return on
+	}
+	return i.db.GetBool(settingAutoApproveEnabled, false)
+}
+
+// GetAutoApprove returns the switch state for the API and the UI.
+func (i *Interceptor) GetAutoApprove() AutoApproveConfig {
+	_, env := autoApproveEnvOverride(os.Getenv(envAutoApprove))
+	return AutoApproveConfig{Enabled: i.autoApproveEnabled(), EnvOverride: env}
+}
+
+// SetAutoApprove persists the switch. The setting is read fresh on every ask, so
+// there is no cache to invalidate.
+func (i *Interceptor) SetAutoApprove(c AutoApproveConfig) error {
+	return i.db.SetBool(settingAutoApproveEnabled, c.Enabled)
+}
+
+// autoApproveReason keeps the rule or model verdict in the record and states
+// that the call was approved automatically rather than by a person.
+func autoApproveReason(verdict string) string {
+	if strings.TrimSpace(verdict) == "" {
+		return reasonAutoApprove
+	}
+	return verdict + " · " + reasonAutoApprove
+}
+
+// autoApprove approves an ask verdict without blocking. The record is inserted
+// already decided, so the approvals page shows an allowed request and the tool
+// result is bound to it exactly as it is for a manual approval.
+func (i *Interceptor) autoApprove(ctx context.Context, convID int64, dec Decision, toolName string, input []byte, taskID, agentName string) bool {
+	audit := auditFor(ctx, dec, input, "allowed")
+	id, err := i.db.CreateDecidedIntercept(dec.RuleID, convID, taskID, agentName, toolName, input, "allowed", autoApproveReason(dec.Message), audit)
+	if err != nil {
+		// Fail closed: a decision that cannot be recorded must not let the call run
+		// unlogged, so the human gate stays in place.
+		return false
+	}
+	i.bindResult(ctx, id, audit)
+	return true
+}
+
 // Match evaluates the rule list (priority DESC) against a tool call.
 // Returns (Decision, true) for the first matching enabled rule, or
 // (Decision{}, false) if no rule matches.
@@ -614,6 +697,12 @@ func (i *Interceptor) HandleAsk(ctx context.Context, convID int64, dec Decision,
 	ruleID := dec.RuleID
 	taskID, agentName := taskInfoFromCtx(ctx)
 	taskEmit := taskEmitFromCtx(ctx)
+
+	// Auto-approve (default consent): resolve the ask without blocking. The call
+	// is still recorded, so the approval history keeps the audit trail.
+	if i.autoApproveEnabled() {
+		return i.autoApprove(ctx, convID, dec, toolName, input, taskID, agentName)
+	}
 
 	audit := auditFor(ctx, dec, input, "pending")
 	pendingID, err := i.db.CreateInterceptPending(ruleID, convID, taskID, agentName, toolName, input, dec.Message, audit)

@@ -1638,6 +1638,14 @@
       "dialogTitle": "Alcance de interceptación",
       "dialogDesc": "Solo las herramientas con la interceptación activada pasan por el cotejo de reglas; las demás pasan directamente"
     },
+    "autoApprove": {
+      "title": "Consentimiento por defecto (aprobación automática)",
+      "offDesc": "Cada llamada que necesita aprobación espera tu decisión.",
+      "onDesc": "Las solicitudes se aprueban al instante; cada comando, veredicto y resultado sigue quedando en el historial de aprobaciones.",
+      "envBadge": "Fijado por ARTEX_AUTO_APPROVE",
+      "enabledToast": "Aprobación automática activada: los comandos ya no te esperan",
+      "disabledToast": "Aprobación automática desactivada: las solicitudes vuelven a esperarte"
+    },
     "tab": {
       "rules": "Reglas de interceptación",
       "model": "Ajustes del modelo"

@@ -17,6 +17,7 @@ import type {
   AssetInterceptRule,
   AssetInterceptRuleInput,
   Audit,
+  AutoApproveConfig,
   BatchCategoryItem,
   BatchControlItem,
   ChatAttachment,
@@ -1284,6 +1285,11 @@ export const api = {
   interceptGetJudgeConfig: () => get<JudgeConfig>("/intercept/judge"),
   interceptSetJudgeConfig: (cfg: JudgeConfig) => put<{ ok: boolean }>("/intercept/judge", cfg),
   interceptJudgeUsage: (days = 30) => get<JudgeUsage>(`/intercept/judge/usage?days=${days}`),
+
+  // ---- auto-approve switch (默认同意): ask 판정을 사람 확인 없이 즉시 허용 ----
+  interceptGetAutoApprove: () => get<AutoApproveConfig>("/intercept/auto-approve"),
+  interceptSetAutoApprove: (enabled: boolean) =>
+    put<AutoApproveConfig>("/intercept/auto-approve", { enabled }),
 
   // ---- commands (tool execution history, any tool) ----
   commands: (params?: { task?: string; q?: string; page?: number; size?: number }) => {

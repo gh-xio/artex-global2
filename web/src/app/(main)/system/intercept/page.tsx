@@ -2,7 +2,7 @@
 
 import * as React from "react";
 
-import { BotIcon, ListFilterIcon, PencilIcon, PlusIcon, ShieldAlertIcon, Trash2Icon } from "lucide-react";
+import { BotIcon, ListFilterIcon, PencilIcon, PlusIcon, ShieldAlertIcon, Trash2Icon, ZapIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
@@ -22,6 +22,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { api } from "@/lib/api";
 import { useBuiltinLabels } from "@/lib/builtin-i18n";
 import type {
+  AutoApproveConfig,
   InterceptAction,
   InterceptRule,
   JudgeConfig,
@@ -408,6 +409,71 @@ function JudgeCard() {
   );
 }
 
+// ---- 자동 승인(기본 동의) 스위치 ----
+//
+// 켜면 규칙·모델이 ask 로 판정한 호출이 사람을 기다리지 않고 즉시 허용된다. 거부(deny)
+// 규칙과 범위 밖 도구 처리는 그대로이며, 실행된 명령·판정·결과는 승인 기록에 남는다.
+function AutoApproveBar() {
+  const t = useTranslations("interceptPage");
+  const [cfg, setCfg] = React.useState<AutoApproveConfig>({ enabled: false });
+  const [saving, setSaving] = React.useState(false);
+
+  React.useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        const c = await api.interceptGetAutoApprove();
+        if (alive) setCfg(c);
+      } catch {
+        // 무시: 스위치를 못 불러와도 화면의 나머지는 동작해야 한다
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  async function toggle(next: boolean) {
+    setSaving(true);
+    setCfg((c) => ({ ...c, enabled: next }));
+    try {
+      setCfg(await api.interceptSetAutoApprove(next));
+      toast.success(next ? t("autoApprove.enabledToast") : t("autoApprove.disabledToast"));
+    } catch (e) {
+      setCfg((c) => ({ ...c, enabled: !next }));
+      toast.error(t("toast.saveFailed", { error: (e as Error).message }));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <div
+      className={`flex items-center justify-between gap-3 rounded-lg border px-4 py-3 ${
+        cfg.enabled ? "border-violet-400/50 bg-violet-50/40 dark:bg-violet-950/20" : "bg-muted/40"
+      }`}
+    >
+      <div className="flex min-w-0 items-center gap-2.5">
+        <ZapIcon className={`h-5 w-5 shrink-0 ${cfg.enabled ? "text-violet-600" : "text-muted-foreground"}`} />
+        <div className="min-w-0">
+          <p className="text-sm font-semibold leading-tight">{t("autoApprove.title")}</p>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            {cfg.enabled ? t("autoApprove.onDesc") : t("autoApprove.offDesc")}
+          </p>
+        </div>
+      </div>
+      <div className="flex shrink-0 items-center gap-2">
+        {cfg.env_override && (
+          <Badge variant="outline" className="text-[10px]">
+            {t("autoApprove.envBadge")}
+          </Badge>
+        )}
+        <Switch checked={cfg.enabled} disabled={saving} onCheckedChange={(v) => void toggle(v)} />
+      </div>
+    </div>
+  );
+}
+
 // ---- page ----
 
 export default function InterceptPage() {
@@ -668,6 +734,9 @@ export default function InterceptPage() {
           {t("scope.adjust")}
         </Button>
       </div>
+
+      {/* ---- 자동 승인 스위치(기본 동의) ---- */}
+      <AutoApproveBar />
 
       <Tabs defaultValue="rules" className="flex-1">
         <TabsList>
