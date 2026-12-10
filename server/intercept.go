@@ -454,6 +454,30 @@ func (s *Server) interceptSetJudgeConfig(w http.ResponseWriter, r *http.Request)
 	writeJSON(w, 200, map[string]any{"ok": true})
 }
 
+// --- auto-approve switch (default consent) ---
+
+// interceptGetAutoApprove returns the auto-approve switch state. env_override
+// tells the UI that ARTEX_AUTO_APPROVE is forcing the state for this process.
+func (s *Server) interceptGetAutoApprove(w http.ResponseWriter, r *http.Request) {
+	writeJSON(w, 200, s.m.interceptor.GetAutoApprove())
+}
+
+// interceptSetAutoApprove persists the auto-approve switch. Handlers stay small:
+// the interceptor reads the setting fresh on every ask, so there is no cache to
+// invalidate here.
+func (s *Server) interceptSetAutoApprove(w http.ResponseWriter, r *http.Request) {
+	var req intercept.AutoApproveConfig
+	if err := decode(r, &req); err != nil {
+		writeErr(w, 400, err.Error())
+		return
+	}
+	if err := s.m.interceptor.SetAutoApprove(req); err != nil {
+		writeErr(w, 500, err.Error())
+		return
+	}
+	writeJSON(w, 200, s.m.interceptor.GetAutoApprove())
+}
+
 // interceptJudgeUsage returns the fallback judge's cumulative token spend plus a
 // recent daily series, for the config page. ?days bounds the daily series (default 30).
 func (s *Server) interceptJudgeUsage(w http.ResponseWriter, r *http.Request) {

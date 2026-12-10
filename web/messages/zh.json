@@ -1638,6 +1638,14 @@
       "dialogTitle": "拦截范围",
       "dialogDesc": "只有启用拦截的工具才会进入规则匹配；其余工具直接放行"
     },
+    "autoApprove": {
+      "title": "默认同意（自动审批）",
+      "offDesc": "需要审批的调用会等待你的决定。",
+      "onDesc": "审批请求立即放行，命令、判定与执行结果仍完整记录在审批历史中。",
+      "envBadge": "由 ARTEX_AUTO_APPROVE 指定",
+      "enabledToast": "已开启默认同意，命令将不再等待人工确认",
+      "disabledToast": "已关闭默认同意，审批请求重新等待人工确认"
+    },
     "tab": {
       "rules": "拦截规则",
       "model": "模型配置"

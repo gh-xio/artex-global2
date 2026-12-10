@@ -1638,6 +1638,14 @@
       "dialogTitle": "Interception scope",
       "dialogDesc": "Only tools with interception enabled go through rule matching; other tools pass straight through"
     },
+    "autoApprove": {
+      "title": "Default consent (auto-approve)",
+      "offDesc": "Calls that need approval wait for your decision.",
+      "onDesc": "Approval requests are allowed at once; each command, verdict and result still lands in the approval history.",
+      "envBadge": "Fixed by ARTEX_AUTO_APPROVE",
+      "enabledToast": "Auto-approve on — commands no longer wait for you",
+      "disabledToast": "Auto-approve off — approval requests wait for you again"
+    },
     "tab": {
       "rules": "Interception rules",
       "model": "Model settings"

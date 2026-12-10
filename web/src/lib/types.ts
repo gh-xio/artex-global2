@@ -1335,6 +1335,14 @@ export interface JudgeConfig {
   ask_timeout_action: "allow" | "deny"; // 审批超时后的默认动作
 }
 
+// AutoApproveConfig: “자동 승인(默认同意)” 스위치. 켜면 ask 판정이 사람 확인 없이 즉시
+// 허용되고, 실행된 명령과 판정·결과는 그대로 승인 기록에 남습니다.
+export interface AutoApproveConfig {
+  enabled: boolean;
+  // env_override: ARTEX_AUTO_APPROVE 환경 변수가 이 프로세스에서 상태를 고정하고 있음
+  env_override?: boolean;
+}
+
 // JudgeUsage: 모델 판정(대체 승인, judge 레인)의 누적 token 사용량과 최근 N일 일별 시계열.
 export interface JudgeDayUsage {
   date: string; // YYYY-MM-DD (UTC)
